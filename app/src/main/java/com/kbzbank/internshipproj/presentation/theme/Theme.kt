@@ -1,4 +1,4 @@
-package com.kbzbank.internshipproj.ui.theme
+package com.kbzbank.internshipproj.presentation.theme
 
 import android.app.Activity
 import android.os.Build
