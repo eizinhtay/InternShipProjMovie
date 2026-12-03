@@ -11,7 +11,7 @@ import com.kbzbank.internshipproj.presentation.home.MovieHomeViewModel
 import com.kbzbank.internshipproj.presentation.theme.InternShipProjTheme
 
 class MainActivity : ComponentActivity() {
-    private val movieHomeViewModel: MovieHomeViewModel by viewModels()
+    private val movieHomeViewModel: MovieHomeViewModel by viewModels { MovieHomeViewModel.Factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

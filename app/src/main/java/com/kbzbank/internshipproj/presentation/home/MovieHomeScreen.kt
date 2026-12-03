@@ -41,23 +41,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
+import coil3.compose.AsyncImage
+import android.net.Uri
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kbzbank.internshipproj.R
@@ -77,7 +76,8 @@ fun MovieHomeScreen(viewModel: MovieHomeViewModel) {
         onQueryChange = viewModel::onQueryChange,
         onCategorySelect = viewModel::onCategorySelect,
         onClearCategory = viewModel::onClearCategory,
-        onFavoriteClick = viewModel::onFavoriteClick
+        onFavoriteClick = viewModel::onFavoriteClick,
+        onRetry = viewModel::retry
     )
 }
 
@@ -87,10 +87,9 @@ private fun MovieHomeContent(
     onQueryChange: (String) -> Unit,
     onCategorySelect: (String) -> Unit,
     onClearCategory: () -> Unit,
-    onFavoriteClick: () -> Unit
+    onFavoriteClick: () -> Unit,
+    onRetry: () -> Unit
 ) {
-    val artwork = ImageBitmap.imageResource(R.drawable.movie_artwork)
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -116,7 +115,7 @@ private fun MovieHomeContent(
                 SectionTitle("Popular Movies", topPadding = 22.dp)
             }
             item {
-                FeaturedCarousel(state.featuredMovies, artwork)
+                FeaturedCarousel(state.featuredMovies)
             }
             item {
                 SectionTitle("Categories", topPadding = 23.dp)
@@ -125,7 +124,18 @@ private fun MovieHomeContent(
                 CategoryFilters(state.categories, state.selectedCategory, onCategorySelect)
             }
             item {
-                MovieGrid(state.movies, artwork)
+                if (state.isLoading) {
+                    Text("Loading movies…", color = Muted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp))
+                } else if (state.error != null) {
+                    Text("${state.error}  Tap to retry", color = White,
+                        modifier = Modifier.clickable(onClick = onRetry).padding(horizontal = 24.dp, vertical = 24.dp))
+                } else {
+                    MovieGrid(state.movies)
+                }
+            }
+            item {
+                Text("Movie data and images from TMDB", color = Muted, fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 24.dp, top = 20.dp, bottom = 8.dp))
             }
         }
         BottomNavigation()
@@ -224,9 +234,9 @@ private fun SectionTitle(title: String, topPadding: androidx.compose.ui.unit.Dp)
 }
 
 @Composable
-private fun FeaturedCarousel(featuredMovies: List<MovieUiModel>, artwork: ImageBitmap) {
+private fun FeaturedCarousel(featuredMovies: List<MovieUiModel>) {
     if (featuredMovies.isEmpty()) return
-    val pagerState = rememberPagerState(initialPage = 1, pageCount = { featuredMovies.size })
+    val pagerState = rememberPagerState(initialPage = if (featuredMovies.size > 1) 1 else 0, pageCount = { featuredMovies.size })
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val posterWidth = maxWidth * 0.38f
         val sidePadding = (maxWidth - posterWidth) / 2
@@ -239,7 +249,6 @@ private fun FeaturedCarousel(featuredMovies: List<MovieUiModel>, artwork: ImageB
         ) { page ->
             Poster(
                 movie = featuredMovies[page],
-                artwork = artwork,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -296,7 +305,7 @@ private fun CategoryFilters(categories: List<String>, selected: String?, onSelec
 }
 
 @Composable
-private fun MovieGrid(movies: List<MovieUiModel>, artwork: ImageBitmap) {
+private fun MovieGrid(movies: List<MovieUiModel>) {
     if (movies.isEmpty()) {
         Text("No movies found", color = Muted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp))
         return
@@ -308,7 +317,7 @@ private fun MovieGrid(movies: List<MovieUiModel>, artwork: ImageBitmap) {
         movies.chunked(3).forEach { rowMovies ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 rowMovies.forEach { movie ->
-                    Poster(movie, artwork, Modifier.weight(1f).height(132.dp), titleSize = 11)
+                    Poster(movie, Modifier.weight(1f).height(132.dp), titleSize = 11)
                 }
                 repeat(3 - rowMovies.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -317,20 +326,32 @@ private fun MovieGrid(movies: List<MovieUiModel>, artwork: ImageBitmap) {
 }
 
 @Composable
-private fun Poster(movie: MovieUiModel, artwork: ImageBitmap, modifier: Modifier, titleSize: Int) {
-    val column = movie.artworkIndex % 3
-    val row = movie.artworkIndex / 3
-    Box(modifier = modifier.clip(RoundedCornerShape(8.dp))) {
-        Image(
-            painter = BitmapPainter(
-                image = artwork,
-                srcOffset = IntOffset(column * artwork.width / 3, row * artwork.height / 2),
-                srcSize = IntSize(artwork.width / 3, artwork.height / 2)
-            ),
-            contentDescription = movie.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
+private fun Poster(movie: MovieUiModel, modifier: Modifier, titleSize: Int) {
+    var imageFailed by remember(movie.posterPath) { mutableStateOf(false) }
+    var useProxy by remember(movie.posterPath) { mutableStateOf(false) }
+    Box(modifier = modifier.clip(RoundedCornerShape(8.dp)).background(Surface)) {
+        if (movie.posterPath != null) {
+            val imageUrl = if (useProxy) {
+                Uri.Builder().scheme("https").authority("wsrv.nl")
+                    .appendQueryParameter("url", "image.tmdb.org/t/p/w342${movie.posterPath}")
+                    .build().toString()
+            } else {
+                "https://image.tmdb.org/t/p/w342${movie.posterPath}"
+            }
+
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = movie.title,
+                contentScale = ContentScale.Crop,
+                onError = { if (useProxy) imageFailed = true else useProxy = true },
+                onSuccess = { imageFailed = false },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        if (movie.posterPath == null || imageFailed) {
+            Text("Poster unavailable", color = Muted, fontSize = 11.sp,
+                modifier = Modifier.align(Alignment.Center).padding(8.dp))
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -386,8 +407,8 @@ private fun NavigationItem(icon: ImageVector, label: String) {
 @Preview(showBackground = true, widthDp = 393, heightDp = 760)
 @Composable
 private fun MovieHomeScreenPreview() {
-    val previewState = remember { MovieHomeViewModel().uiState.value }
+    val previewState = remember { MovieHomeUiState(isLoading = false) }
     InternShipProjTheme(darkTheme = true, dynamicColor = false) {
-        MovieHomeContent(previewState, {}, {}, {}, {})
+        MovieHomeContent(previewState, {}, {}, {}, {}, {})
     }
 }
