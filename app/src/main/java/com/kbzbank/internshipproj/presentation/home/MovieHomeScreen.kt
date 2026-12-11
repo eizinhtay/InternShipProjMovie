@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -69,7 +70,7 @@ private val White = Color(0xFFF8F8FB)
 private val Accent = Color(0xFFF33232)
 
 @Composable
-fun MovieHomeScreen(viewModel: MovieHomeViewModel) {
+fun MovieHomeScreen(viewModel: MovieHomeViewModel, onLogout: () -> Unit) {
     val state by viewModel.uiState.collectAsState()
     MovieHomeContent(
         state = state,
@@ -77,7 +78,8 @@ fun MovieHomeScreen(viewModel: MovieHomeViewModel) {
         onCategorySelect = viewModel::onCategorySelect,
         onClearCategory = viewModel::onClearCategory,
         onFavoriteClick = viewModel::onFavoriteClick,
-        onRetry = viewModel::retry
+        onRetry = viewModel::retry,
+        onLogout = onLogout
     )
 }
 
@@ -88,7 +90,8 @@ private fun MovieHomeContent(
     onCategorySelect: (String) -> Unit,
     onClearCategory: () -> Unit,
     onFavoriteClick: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    onLogout: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -102,7 +105,7 @@ private fun MovieHomeContent(
             contentPadding = PaddingValues(bottom = 20.dp)
         ) {
             item {
-                WelcomeHeader(state.userName, state.isFavorite, onFavoriteClick)
+                WelcomeHeader(state.userName, state.isFavorite, onFavoriteClick, onLogout)
             }
             item {
                 SearchBar(
@@ -143,7 +146,7 @@ private fun MovieHomeContent(
 }
 
 @Composable
-private fun WelcomeHeader(userName: String, isFavorite: Boolean, onFavoriteClick: () -> Unit) {
+private fun WelcomeHeader(userName: String, isFavorite: Boolean, onFavoriteClick: () -> Unit, onLogout: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -176,6 +179,7 @@ private fun WelcomeHeader(userName: String, isFavorite: Boolean, onFavoriteClick
                 modifier = Modifier.size(21.dp)
             )
         }
+        TextButton(onClick = onLogout) { Text("Log out", color = White) }
     }
 }
 
@@ -409,6 +413,6 @@ private fun NavigationItem(icon: ImageVector, label: String) {
 private fun MovieHomeScreenPreview() {
     val previewState = remember { MovieHomeUiState(isLoading = false) }
     InternShipProjTheme(darkTheme = true, dynamicColor = false) {
-        MovieHomeContent(previewState, {}, {}, {}, {}, {})
+        MovieHomeContent(previewState, {}, {}, {}, {}, {}, {})
     }
 }

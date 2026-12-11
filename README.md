@@ -17,3 +17,20 @@ someone who has the APK.
 Posters load from TMDB's image host. If that host cannot be reached, the app retries
 through the public [wsrv.nl](https://wsrv.nl/) image cache. This sends the public
 TMDB poster URL to that service.
+
+## Authentication
+
+The app includes register and login screens and saves the returned access token in
+Preferences DataStore. A saved token restores the session on launch; Log out removes
+it. Configure your authentication API in the untracked `local.properties` file:
+
+```properties
+authBaseUrl=https://your-auth-service.example/api/
+```
+
+The current API adapter expects `POST register` with `name`, `email`, and `password`,
+and `POST login` with `email` and `password`. A successful response must include
+`accessToken` or `access_token`. Registration may return no token; the app then logs
+in with the same credentials. Change `AuthApi` and the auth DTOs if your service uses
+different paths or fields. Until `authBaseUrl` is configured, the screens show a
+configuration error when submitted.
