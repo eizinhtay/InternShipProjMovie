@@ -1,10 +1,7 @@
 package com.kbzbank.internshipproj.presentation.home
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.kbzbank.internshipproj.data.remote.RetrofitClient
-import com.kbzbank.internshipproj.data.repository.TmdbMovieRepository
 import com.kbzbank.internshipproj.domain.model.Genre
 import com.kbzbank.internshipproj.domain.model.Movie
 import com.kbzbank.internshipproj.domain.usecase.GetMoviesUseCase
@@ -119,11 +116,4 @@ class MovieHomeViewModel(private val getMovies: GetMoviesUseCase) : ViewModel() 
 
     private fun Movie.toUi() = MovieUiModel(id, title, posterPath, genreIds)
 
-    companion object {
-        val Factory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                MovieHomeViewModel(GetMoviesUseCase(TmdbMovieRepository(RetrofitClient.tmdbApi))) as T
-        }
-    }
 }

@@ -48,7 +48,7 @@ presentation/ViewModel → domain/usecase → domain/repository contract
 - Presentation code calls use cases and works with `domain/model` types; it does not access API clients, DAOs, DTOs, or entities directly.
 - A use case coordinates one app action and its business rules through `domain/repository` contracts. Keep presentation state and data-source decisions out of it.
 - `domain/` has no dependency on `data/`, `presentation/`, or `di/`. Data implementations depend on domain contracts and models.
-- `di/` assembles concrete dependencies at the app boundary. Add a DI framework only when the app needs one; the package does not require a specific library.
+- `di/` assembles concrete dependencies at the app boundary with Koin. Register data implementations, domain use cases, and ViewModels in `AppModule.kt`.
 - A repository owns the source-of-truth decision: when to fetch, what to cache, and what to return when offline. Keep that policy in one place per feature.
 - Remote and local sources only read or write their own source. They do not call each other.
 - Map at the boundary before returning data to the UI. Keep API and database schemas free to change without forcing screen changes.
