@@ -32,5 +32,6 @@ The current API adapter expects `POST register` with `name`, `email`, and `passw
 and `POST login` with `email` and `password`. A successful response must include
 `accessToken` or `access_token`. Registration may return no token; the app then logs
 in with the same credentials. Change `AuthApi` and the auth DTOs if your service uses
-different paths or fields. Until `authBaseUrl` is configured, the screens show a
-configuration error when submitted.
+different paths or fields. Until `authBaseUrl` is configured, tapping **Log in**
+opens the movie home screen as a temporary guest session without saving a token.
+Registration still requires the authentication API.

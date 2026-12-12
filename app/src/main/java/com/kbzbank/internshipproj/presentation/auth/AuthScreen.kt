@@ -57,7 +57,7 @@ private fun AuthContent(state: AuthUiState, onAction: (AuthAction) -> Unit) {
             .padding(24.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        AuthHeader(isRegistering)
+        AuthHeader(isRegistering, state.isPreviewMode)
         Spacer(Modifier.height(32.dp))
         AuthFields(state = state, onAction = onAction)
 
@@ -92,7 +92,7 @@ private fun AuthContent(state: AuthUiState, onAction: (AuthAction) -> Unit) {
 }
 
 @Composable
-private fun AuthHeader(isRegistering: Boolean) {
+private fun AuthHeader(isRegistering: Boolean, isPreviewMode: Boolean) {
     Text(
         text = if (isRegistering) "Create account" else "Welcome back",
         color = Color.White,
@@ -101,7 +101,11 @@ private fun AuthHeader(isRegistering: Boolean) {
     )
     Spacer(Modifier.height(8.dp))
     Text(
-        text = if (isRegistering) "Register to explore movies" else "Log in to explore movies",
+        text = when {
+            isRegistering -> "Register to explore movies"
+            isPreviewMode -> "Preview mode: tap Log in to explore movies"
+            else -> "Log in to explore movies"
+        },
         color = SecondaryText
     )
 }

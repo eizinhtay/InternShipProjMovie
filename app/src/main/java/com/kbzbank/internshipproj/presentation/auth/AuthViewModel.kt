@@ -16,6 +16,7 @@ enum class AuthMode { Login, Register }
 data class AuthUiState(
     val isCheckingSession: Boolean = true,
     val isAuthenticated: Boolean = false,
+    val isPreviewMode: Boolean = false,
     val mode: AuthMode = AuthMode.Login,
     val name: String = "",
     val email: String = "",
@@ -25,14 +26,15 @@ data class AuthUiState(
 )
 
 class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
-    private val _uiState = MutableStateFlow(AuthUiState())
+    private val _uiState = MutableStateFlow(AuthUiState(isPreviewMode = !repository.isConfigured))
     val uiState = _uiState.asStateFlow()
+    private var isGuestSession = false
 
     init {
         viewModelScope.launch {
             repository.accessToken.collect { token ->
                 _uiState.update {
-                    it.copy(isCheckingSession = false, isAuthenticated = !token.isNullOrBlank())
+                    it.copy(isCheckingSession = false, isAuthenticated = isGuestSession || !token.isNullOrBlank())
                 }
             }
         }
@@ -60,6 +62,11 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
     private fun submit() {
         val state = _uiState.value
         if (state.isSubmitting) return
+        if (state.mode == AuthMode.Login && !repository.isConfigured) {
+            isGuestSession = true
+            _uiState.update { it.copy(isAuthenticated = true, password = "", error = null) }
+            return
+        }
         val email = state.email.trim()
         val name = state.name.trim()
         val error = when {
@@ -98,7 +105,10 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
     private fun logout() {
         viewModelScope.launch {
             repository.logout()
-            _uiState.update { it.copy(password = "", mode = AuthMode.Login, error = null) }
+            isGuestSession = false
+            _uiState.update {
+                it.copy(isAuthenticated = false, password = "", mode = AuthMode.Login, error = null)
+            }
         }
     }
 }

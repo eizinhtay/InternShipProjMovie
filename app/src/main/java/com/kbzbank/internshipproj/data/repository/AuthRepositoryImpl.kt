@@ -15,6 +15,7 @@ class AuthRepositoryImpl(
     private val api: AuthApi,
     private val tokenStore: TokenStore
 ) : AuthRepository {
+    override val isConfigured: Boolean get() = BuildConfig.AUTH_BASE_URL.isNotBlank()
     override val accessToken = tokenStore.accessToken
 
     override suspend fun login(email: String, password: String) {
@@ -36,7 +37,7 @@ class AuthRepositoryImpl(
     override suspend fun logout() = tokenStore.clear()
 
     private fun requireConfigured() {
-        if (BuildConfig.AUTH_BASE_URL.isBlank()) throw AuthException(AuthFailure.NotConfigured)
+        if (!isConfigured) throw AuthException(AuthFailure.NotConfigured)
     }
 
     private fun String?.requireToken(): String =
