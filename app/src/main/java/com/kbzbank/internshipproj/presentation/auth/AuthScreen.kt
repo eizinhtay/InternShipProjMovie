@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -38,13 +39,18 @@ private val SecondaryText = Color(0xFFB6B7C3)
 private val ErrorText = Color(0xFFFF9292)
 
 @Composable
-fun AuthScreen(viewModel: AuthViewModel) {
+fun AuthScreen(viewModel: AuthViewModel, mode: AuthMode, onModeSwitch: () -> Unit) {
     val state by viewModel.uiState.collectAsState()
-    AuthContent(state = state, onAction = viewModel::onAction)
+    LaunchedEffect(mode) { viewModel.onAction(AuthAction.ModeSelected(mode)) }
+    AuthContent(state = state.copy(mode = mode), onAction = viewModel::onAction, onModeSwitch = onModeSwitch)
 }
 
 @Composable
-private fun AuthContent(state: AuthUiState, onAction: (AuthAction) -> Unit) {
+private fun AuthContent(
+    state: AuthUiState,
+    onAction: (AuthAction) -> Unit,
+    onModeSwitch: () -> Unit
+) {
     val isRegistering = state.mode == AuthMode.Register
 
     Column(
@@ -81,9 +87,7 @@ private fun AuthContent(state: AuthUiState, onAction: (AuthAction) -> Unit) {
 
         Spacer(Modifier.height(8.dp))
         TextButton(
-            onClick = {
-                onAction(AuthAction.ModeSelected(if (isRegistering) AuthMode.Login else AuthMode.Register))
-            },
+            onClick = onModeSwitch,
             modifier = Modifier.align(Alignment.CenterHorizontally)
         ) {
             Text(if (isRegistering) "Already have an account? Log in" else "New here? Register")
@@ -147,7 +151,7 @@ private fun AuthFields(state: AuthUiState, onAction: (AuthAction) -> Unit) {
 @Composable
 private fun LoginPreview() {
     InternShipProjTheme(darkTheme = true, dynamicColor = false) {
-        AuthContent(state = AuthUiState(mode = AuthMode.Login), onAction = {})
+        AuthContent(state = AuthUiState(mode = AuthMode.Login), onAction = {}, onModeSwitch = {})
     }
 }
 
@@ -155,6 +159,6 @@ private fun LoginPreview() {
 @Composable
 private fun RegisterPreview() {
     InternShipProjTheme(darkTheme = true, dynamicColor = false) {
-        AuthContent(state = AuthUiState(mode = AuthMode.Register), onAction = {})
+        AuthContent(state = AuthUiState(mode = AuthMode.Register), onAction = {}, onModeSwitch = {})
     }
 }
