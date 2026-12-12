@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kbzbank.internshipproj.domain.model.Genre
 import com.kbzbank.internshipproj.domain.model.Movie
+import com.kbzbank.internshipproj.domain.model.MovieDetail
 import com.kbzbank.internshipproj.domain.usecase.GetMoviesUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -13,21 +14,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class MovieUiModel(
-    val id: Int,
-    val title: String,
-    val posterPath: String?,
-    val genreIds: Set<Int>
-)
-
 data class MovieHomeUiState(
-    val userName: String = "Robert Fox",
+    val userName: String = "Movie fan",
     val query: String = "",
     val selectedCategory: String? = null,
     val isFavorite: Boolean = false,
     val categories: List<String> = emptyList(),
     val featuredMovies: List<MovieUiModel> = emptyList(),
     val movies: List<MovieUiModel> = emptyList(),
+    val selectedMovie: MovieUiModel? = null,
+    val movieDetail: MovieDetail? = null,
+    val isDetailLoading: Boolean = false,
+    val detailError: String? = null,
     val isLoading: Boolean = true,
     val error: String? = null
 )
@@ -39,6 +37,7 @@ class MovieHomeViewModel(private val getMovies: GetMoviesUseCase) : ViewModel() 
     private var resultMovies = emptyList<Movie>()
     private var genres = emptyList<Genre>()
     private var searchJob: Job? = null
+    private var detailJob: Job? = null
 
     init {
         loadPopular()
@@ -59,7 +58,7 @@ class MovieHomeViewModel(private val getMovies: GetMoviesUseCase) : ViewModel() 
                 _uiState.update {
                     it.copy(
                         categories = genres.map(Genre::name),
-                        featuredMovies = popularMovies.take(5).map { it.toUi() }
+                        featuredMovies = popularMovies.take(5).map { it.toUiModel() }
                     )
                 }
                 search(_uiState.value.query, immediate = true)
@@ -107,13 +106,62 @@ class MovieHomeViewModel(private val getMovies: GetMoviesUseCase) : ViewModel() 
         _uiState.update { it.copy(isFavorite = !it.isFavorite) }
     }
 
-    private fun updateVisibleMovies() {
-        val selectedId = genres.firstOrNull { it.name == _uiState.value.selectedCategory }?.id
-        _uiState.update { state ->
-            state.copy(movies = resultMovies.filter { selectedId == null || selectedId in it.genreIds }.map { movie -> movie.toUi() })
+    fun openMovie(movie: MovieUiModel) {
+        detailJob?.cancel()
+        _uiState.update {
+            it.copy(selectedMovie = movie, movieDetail = null, isDetailLoading = true, detailError = null)
+        }
+        loadDetail(movie.id)
+    }
+
+    fun showMovieDetail(movieId: Int) {
+        if (_uiState.value.selectedMovie?.id == movieId) return
+        detailJob?.cancel()
+        _uiState.update {
+            it.copy(selectedMovie = MovieUiModel(movieId, "Movie", "MOVIE", null, null),
+                movieDetail = null, isDetailLoading = true, detailError = null)
+        }
+        loadDetail(movieId)
+    }
+
+    fun closeMovie() {
+        detailJob?.cancel()
+        _uiState.update {
+            it.copy(selectedMovie = null, movieDetail = null, isDetailLoading = false, detailError = null)
         }
     }
 
-    private fun Movie.toUi() = MovieUiModel(id, title, posterPath, genreIds)
+    fun retryDetail() {
+        _uiState.value.selectedMovie?.let { loadDetail(it.id) }
+    }
 
+    private fun loadDetail(movieId: Int) {
+        detailJob?.cancel()
+        detailJob = viewModelScope.launch {
+            _uiState.update { it.copy(isDetailLoading = true, detailError = null) }
+            try {
+                val detail = getMovies.detail(movieId)
+                _uiState.update { state ->
+                    if (state.selectedMovie?.id == movieId) state.copy(movieDetail = detail, isDetailLoading = false)
+                    else state
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                _uiState.update { state ->
+                    if (state.selectedMovie?.id == movieId) state.copy(
+                        isDetailLoading = false,
+                        detailError = "Couldn't load movie details. Check your connection and try again."
+                    ) else state
+                }
+            }
+        }
+    }
+
+    private fun updateVisibleMovies() {
+        val selectedId = genres.firstOrNull { it.name == _uiState.value.selectedCategory }?.id
+        _uiState.update { state ->
+            state.copy(movies = resultMovies.filter { selectedId == null || selectedId in it.genreIds }.map { movie -> movie.toUiModel() })
+        }
+    }
 }

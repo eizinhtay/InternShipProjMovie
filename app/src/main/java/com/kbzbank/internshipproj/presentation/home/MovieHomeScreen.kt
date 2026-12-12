@@ -56,12 +56,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.TextUnit
 import coil3.compose.AsyncImage
-import android.net.Uri
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.kbzbank.internshipproj.R
 import com.kbzbank.internshipproj.presentation.theme.InternShipProjTheme
+import com.kbzbank.internshipproj.presentation.theme.AppFontSize
+import com.kbzbank.internshipproj.presentation.theme.AppSpacing
 
 private val Background = Color(0xFF1D1F2C)
 private val Surface = Color(0xFF262837)
@@ -70,7 +71,11 @@ private val White = Color(0xFFF8F8FB)
 private val Accent = Color(0xFFF33232)
 
 @Composable
-fun MovieHomeScreen(viewModel: MovieHomeViewModel, onLogout: () -> Unit) {
+fun MovieHomeScreen(
+    viewModel: MovieHomeViewModel,
+    onLogout: () -> Unit,
+    onMovieClick: (MovieUiModel) -> Unit
+) {
     val state by viewModel.uiState.collectAsState()
     MovieHomeContent(
         state = state,
@@ -78,6 +83,10 @@ fun MovieHomeScreen(viewModel: MovieHomeViewModel, onLogout: () -> Unit) {
         onCategorySelect = viewModel::onCategorySelect,
         onClearCategory = viewModel::onClearCategory,
         onFavoriteClick = viewModel::onFavoriteClick,
+        onMovieClick = { movie ->
+            viewModel.openMovie(movie)
+            onMovieClick(movie)
+        },
         onRetry = viewModel::retry,
         onLogout = onLogout
     )
@@ -90,6 +99,7 @@ private fun MovieHomeContent(
     onCategorySelect: (String) -> Unit,
     onClearCategory: () -> Unit,
     onFavoriteClick: () -> Unit,
+    onMovieClick: (MovieUiModel) -> Unit,
     onRetry: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -102,7 +112,7 @@ private fun MovieHomeContent(
     ) {
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = 20.dp)
+            contentPadding = PaddingValues(bottom = AppSpacing.section)
         ) {
             item {
                 WelcomeHeader(state.userName, state.isFavorite, onFavoriteClick, onLogout)
@@ -118,7 +128,7 @@ private fun MovieHomeContent(
                 SectionTitle("Popular Movies", topPadding = 22.dp)
             }
             item {
-                FeaturedCarousel(state.featuredMovies)
+                FeaturedCarousel(state.featuredMovies, onMovieClick)
             }
             item {
                 SectionTitle("Categories", topPadding = 23.dp)
@@ -128,17 +138,17 @@ private fun MovieHomeContent(
             }
             item {
                 if (state.isLoading) {
-                    Text("Loading movies…", color = Muted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp))
+                    Text("Loading movies…", color = Muted, modifier = Modifier.padding(horizontal = AppSpacing.screen, vertical = AppSpacing.screen))
                 } else if (state.error != null) {
                     Text("${state.error}  Tap to retry", color = White,
-                        modifier = Modifier.clickable(onClick = onRetry).padding(horizontal = 24.dp, vertical = 24.dp))
+                        modifier = Modifier.clickable(onClick = onRetry).padding(horizontal = AppSpacing.screen, vertical = AppSpacing.screen))
                 } else {
-                    MovieGrid(state.movies)
+                    MovieGrid(state.movies, onMovieClick)
                 }
             }
             item {
-                Text("Movie data and images from TMDB", color = Muted, fontSize = 11.sp,
-                    modifier = Modifier.padding(start = 24.dp, top = 20.dp, bottom = 8.dp))
+                Text("Movie data and images from TMDB", color = Muted, fontSize = AppFontSize.caption,
+                    modifier = Modifier.padding(start = AppSpacing.screen, top = AppSpacing.section, bottom = AppSpacing.small))
             }
         }
         BottomNavigation()
@@ -150,7 +160,7 @@ private fun WelcomeHeader(userName: String, isFavorite: Boolean, onFavoriteClick
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 18.dp),
+            .padding(start = AppSpacing.screen, end = AppSpacing.screen, top = 10.dp, bottom = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Image(
@@ -159,10 +169,10 @@ private fun WelcomeHeader(userName: String, isFavorite: Boolean, onFavoriteClick
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(42.dp).clip(CircleShape)
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(AppSpacing.medium))
         Column(modifier = Modifier.weight(1f)) {
-            Text("Welcome Back", color = Muted, fontSize = 12.sp)
-            Text(userName, color = White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Welcome Back", color = Muted, fontSize = AppFontSize.eyebrow)
+            Text(userName, color = White, fontSize = AppFontSize.homeTitle, fontWeight = FontWeight.Bold)
         }
         Box(
             modifier = Modifier
@@ -192,7 +202,7 @@ private fun SearchBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = AppSpacing.screen)
             .height(46.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(Surface)
@@ -205,11 +215,11 @@ private fun SearchBar(
             value = query,
             onValueChange = onQueryChange,
             singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = 15.sp),
+            textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = AppFontSize.compactBody),
             cursorBrush = SolidColor(White),
             decorationBox = { innerTextField ->
                 Box {
-                    if (query.isEmpty()) Text("Search movie...", color = Muted, fontSize = 15.sp)
+                    if (query.isEmpty()) Text("Search movie...", color = Muted, fontSize = AppFontSize.compactBody)
                     innerTextField()
                 }
             },
@@ -231,14 +241,14 @@ private fun SectionTitle(title: String, topPadding: androidx.compose.ui.unit.Dp)
     Text(
         text = title,
         color = White,
-        fontSize = 20.sp,
+        fontSize = AppFontSize.sectionTitle,
         fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(start = 24.dp, top = topPadding, bottom = 15.dp)
+        modifier = Modifier.padding(start = AppSpacing.screen, top = topPadding, bottom = 15.dp)
     )
 }
 
 @Composable
-private fun FeaturedCarousel(featuredMovies: List<MovieUiModel>) {
+private fun FeaturedCarousel(featuredMovies: List<MovieUiModel>, onMovieClick: (MovieUiModel) -> Unit) {
     if (featuredMovies.isEmpty()) return
     val pagerState = rememberPagerState(initialPage = if (featuredMovies.size > 1) 1 else 0, pageCount = { featuredMovies.size })
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -262,7 +272,8 @@ private fun FeaturedCarousel(featuredMovies: List<MovieUiModel>) {
                             else -> 0f
                         }
                     },
-                titleSize = 17
+                titleSize = AppFontSize.featuredPoster,
+                onClick = { onMovieClick(featuredMovies[page]) }
             )
         }
     }
@@ -289,7 +300,7 @@ private fun CategoryFilters(categories: List<String>, selected: String?, onSelec
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, bottom = 18.dp),
+            .padding(start = AppSpacing.screen, end = AppSpacing.screen, bottom = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         categories.forEach { category ->
@@ -299,29 +310,29 @@ private fun CategoryFilters(categories: List<String>, selected: String?, onSelec
                     .clip(RoundedCornerShape(25.dp))
                     .background(if (active) Color(0xFF303241) else Surface)
                     .clickable { onSelect(category) }
-                    .padding(horizontal = 20.dp, vertical = 7.dp),
+                    .padding(horizontal = AppSpacing.section, vertical = 7.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(category, color = if (active) White else Muted, fontSize = 15.sp)
+                Text(category, color = if (active) White else Muted, fontSize = AppFontSize.compactBody)
             }
         }
     }
 }
 
 @Composable
-private fun MovieGrid(movies: List<MovieUiModel>) {
+private fun MovieGrid(movies: List<MovieUiModel>, onMovieClick: (MovieUiModel) -> Unit) {
     if (movies.isEmpty()) {
-        Text("No movies found", color = Muted, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp))
+        Text("No movies found", color = Muted, modifier = Modifier.padding(horizontal = AppSpacing.screen, vertical = AppSpacing.screen))
         return
     }
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = AppSpacing.screen),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.medium)
     ) {
         movies.chunked(3).forEach { rowMovies ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.medium), modifier = Modifier.fillMaxWidth()) {
                 rowMovies.forEach { movie ->
-                    Poster(movie, Modifier.weight(1f).height(132.dp), titleSize = 11)
+                    Poster(movie, Modifier.weight(1f).height(132.dp), titleSize = AppFontSize.caption, onClick = { onMovieClick(movie) })
                 }
                 repeat(3 - rowMovies.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -330,19 +341,12 @@ private fun MovieGrid(movies: List<MovieUiModel>) {
 }
 
 @Composable
-private fun Poster(movie: MovieUiModel, modifier: Modifier, titleSize: Int) {
-    var imageFailed by remember(movie.posterPath) { mutableStateOf(false) }
-    var useProxy by remember(movie.posterPath) { mutableStateOf(false) }
-    Box(modifier = modifier.clip(RoundedCornerShape(8.dp)).background(Surface)) {
-        if (movie.posterPath != null) {
-            val imageUrl = if (useProxy) {
-                Uri.Builder().scheme("https").authority("wsrv.nl")
-                    .appendQueryParameter("url", "image.tmdb.org/t/p/w342${movie.posterPath}")
-                    .build().toString()
-            } else {
-                "https://image.tmdb.org/t/p/w342${movie.posterPath}"
-            }
-
+private fun Poster(movie: MovieUiModel, modifier: Modifier, titleSize: TextUnit, onClick: () -> Unit) {
+    var imageFailed by remember(movie.posterUrl) { mutableStateOf(false) }
+    var useProxy by remember(movie.posterUrl) { mutableStateOf(false) }
+    Box(modifier = modifier.clip(RoundedCornerShape(8.dp)).background(Surface).clickable(onClick = onClick)) {
+        if (movie.posterUrl != null) {
+            val imageUrl = if (useProxy) movie.fallbackPosterUrl else movie.posterUrl
             AsyncImage(
                 model = imageUrl,
                 contentDescription = movie.title,
@@ -352,9 +356,9 @@ private fun Poster(movie: MovieUiModel, modifier: Modifier, titleSize: Int) {
                 modifier = Modifier.fillMaxSize()
             )
         }
-        if (movie.posterPath == null || imageFailed) {
-            Text("Poster unavailable", color = Muted, fontSize = 11.sp,
-                modifier = Modifier.align(Alignment.Center).padding(8.dp))
+        if (movie.posterUrl == null || imageFailed) {
+            Text("Poster unavailable", color = Muted, fontSize = AppFontSize.caption,
+                modifier = Modifier.align(Alignment.Center).padding(AppSpacing.small))
         }
         Box(
             modifier = Modifier
@@ -364,9 +368,9 @@ private fun Poster(movie: MovieUiModel, modifier: Modifier, titleSize: Int) {
                 .padding(horizontal = 7.dp, vertical = 5.dp)
         ) {
             Text(
-                movie.title.uppercase(),
+                movie.displayTitle,
                 color = White,
-                fontSize = titleSize.sp,
+                fontSize = titleSize,
                 fontWeight = FontWeight.Black,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -382,7 +386,7 @@ private fun BottomNavigation() {
             .fillMaxWidth()
             .height(67.dp)
             .background(Color(0xFF252735))
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = AppSpacing.medium),
         horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -404,7 +408,7 @@ private fun NavigationItem(icon: ImageVector, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, contentDescription = label, tint = White, modifier = Modifier.size(23.dp))
         Spacer(Modifier.height(2.dp))
-        Text(label, color = White, fontSize = 10.sp)
+        Text(label, color = White, fontSize = AppFontSize.navigation)
     }
 }
 
@@ -413,6 +417,6 @@ private fun NavigationItem(icon: ImageVector, label: String) {
 private fun MovieHomeScreenPreview() {
     val previewState = remember { MovieHomeUiState(isLoading = false) }
     InternShipProjTheme(darkTheme = true, dynamicColor = false) {
-        MovieHomeContent(previewState, {}, {}, {}, {}, {}, {})
+        MovieHomeContent(previewState, {}, {}, {}, {}, {}, {}, {})
     }
 }
